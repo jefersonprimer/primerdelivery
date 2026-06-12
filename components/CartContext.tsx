@@ -20,9 +20,14 @@ interface CartContextType {
   removeItem: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
+  applyCoupon: (coupon: any) => void;
+  removeCoupon: () => void;
   total: number;
+  subtotal: number;
+  discount: number;
   itemCount: number;
   restaurantId: string | null;
+  appliedCoupon: any | null;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -30,6 +35,7 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [restaurantId, setRestaurantId] = useState<string | null>(null);
+  const [appliedCoupon, setAppliedCoupon] = useState<any | null>(null);
   const { user } = useAuth();
   const [isInitialLoad, setIsInitialLoad] = useState(true);
 
@@ -49,9 +55,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const storedCart = localStorage.getItem("primer_cart");
       if (storedCart) {
         try {
-          const { items: storedItems, restaurantId: storedRestaurantId } = JSON.parse(storedCart);
-          setItems(storedItems);
-          setRestaurantId(storedRestaurantId);
+          const { items: storedItems, restaurantId: storedRestaurantId, appliedCoupon: storedCoupon } = JSON.parse(storedCart);
+          setItems(storedItems || []);
+          setRestaurantId(storedRestaurantId || null);
+          setAppliedCoupon(storedCoupon || null);
         } catch (e) {
           console.error("Failed to parse stored cart", e);
         }
@@ -66,12 +73,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (isInitialLoad) return;
 
-    localStorage.setItem("primer_cart", JSON.stringify({ items, restaurantId }));
+    localStorage.setItem("primer_cart", JSON.stringify({ items, restaurantId, appliedCoupon }));
 
     if (user) {
       syncCart(user.id, restaurantId, items);
     }
-  }, [items, restaurantId, user, isInitialLoad]);
+  }, [items, restaurantId, user, isInitialLoad, appliedCoupon]);
 
   const addItem = (product: any, resId: string) => {
     if (restaurantId && restaurantId !== resId) {
@@ -86,6 +93,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           restaurantId: resId
         }]);
         setRestaurantId(resId);
+        setAppliedCoupon(null);
       }
       return;
     }
@@ -140,9 +148,33 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const clearCart = () => {
     setItems([]);
     setRestaurantId(null);
+    setAppliedCoupon(null);
   };
 
-  const total = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
+  const applyCoupon = (coupon: any) => {
+    setAppliedCoupon(coupon);
+  };
+
+  const removeCoupon = () => {
+    setAppliedCoupon(null);
+  };
+
+  const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
+  
+  let discount = 0;
+  if (appliedCoupon) {
+    if (!appliedCoupon.categoryId && !appliedCoupon.productId) {
+      // Store-wide discount
+      discount = subtotal * (appliedCoupon.percentage / 100);
+    } else {
+      // Product specific discount from the coupon
+      const applicableItems = items.filter(item => appliedCoupon.productId === item.productId);
+      const applicableSubtotal = applicableItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
+      discount = applicableSubtotal * (appliedCoupon.percentage / 100);
+    }
+  }
+
+  const total = subtotal - discount;
   const itemCount = items.reduce((acc, item) => acc + item.quantity, 0);
 
   return (
@@ -153,9 +185,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         removeItem,
         updateQuantity,
         clearCart,
+        applyCoupon,
+        removeCoupon,
         total,
+        subtotal,
+        discount,
         itemCount,
         restaurantId,
+        appliedCoupon,
       }}
     >
       {children}

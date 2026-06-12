@@ -88,6 +88,7 @@ model Restaurant {
   products    Product[]
   orders      Order[]
   carts       Cart[]
+  coupons     Coupon[]
 }
 
 model Category {
@@ -96,6 +97,7 @@ model Category {
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
   name         String
   products     Product[]
+  coupons      Coupon[]
 }
 
 model Product {
@@ -112,6 +114,21 @@ model Product {
   createdAt    DateTime    @default(now())
   orderItems   OrderItem[]
   cartItems    CartItem[]
+  coupons      Coupon[]
+}
+
+model Coupon {
+  id           String      @id @default(cuid())
+  code         String
+  percentage   Int
+  restaurantId String
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id])
+  categoryId   String?
+  category     Category?   @relation(fields: [categoryId], references: [id])
+  productId    String?
+  product      Product?    @relation(fields: [productId], references: [id])
+  active       Boolean     @default(true)
+  createdAt    DateTime    @default(now())
 }
 
 model Order {

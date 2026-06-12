@@ -84,3 +84,36 @@ export async function getCart(userId: string) {
     return null;
   }
 }
+
+export async function validateCouponAction(code: string, restaurantId: string) {
+  try {
+    const coupon = await prisma.coupon.findFirst({
+      where: {
+        code: {
+          equals: code,
+          mode: 'insensitive'
+        },
+        restaurantId,
+        active: true,
+      },
+    });
+
+    if (!coupon) {
+      return { error: "Cupom inválido ou expirado" };
+    }
+
+    return {
+      success: true,
+      coupon: {
+        id: coupon.id,
+        code: coupon.code,
+        percentage: coupon.percentage,
+        categoryId: coupon.categoryId,
+        productId: coupon.productId,
+      }
+    };
+  } catch (error) {
+    console.error("Error validating coupon:", error);
+    return { error: "Erro ao validar cupom" };
+  }
+}

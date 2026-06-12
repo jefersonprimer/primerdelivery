@@ -13,12 +13,49 @@ async function getHomeData() {
     const products = await prisma.product.findMany({
       take: 8,
       include: {
-        restaurant: true,
+        restaurant: {
+          include: {
+            coupons: {
+              where: { active: true }
+            }
+          }
+        },
       },
       orderBy: { createdAt: "desc" },
     });
 
-    return { stores, products };
+    const productsWithDiscounts = products.map((product) => {
+      const price = Number(product.price);
+      
+      // Find applicable coupons
+      const applicableCoupons = product.restaurant.coupons.filter(coupon => 
+        coupon.active && (
+          coupon.productId === product.id ||
+          (coupon.categoryId === product.categoryId && !coupon.productId) ||
+          (!coupon.categoryId && !coupon.productId)
+        )
+      );
+
+      let discountedPrice = price;
+      let discountPercentage = 0;
+
+      if (applicableCoupons.length > 0) {
+        const bestCoupon = applicableCoupons.reduce((prev, curr) => 
+          prev.percentage > curr.percentage ? prev : curr
+        );
+        discountPercentage = bestCoupon.percentage;
+        discountedPrice = price * (1 - discountPercentage / 100);
+      }
+
+      return {
+        ...product,
+        price: discountedPrice,
+        originalPrice: discountPercentage > 0 ? price : undefined,
+        discountPercentage: discountPercentage > 0 ? discountPercentage : undefined,
+      };
+    });
+
+    return { stores, products: productsWithDiscounts };
   } catch (error) {
     console.error("Error fetching home data:", error);
     return { stores: [], products: [] };
@@ -112,20 +149,34 @@ export default async function Home() {
                       fill
                       className="object-cover group-hover:scale-105 transition-transform duration-300"
                     />
-                    <div className="absolute top-3 right-3 bg-white/90 dark:bg-zinc-800/90 backdrop-blur px-2 py-1 rounded-lg text-xs font-bold text-zinc-900 dark:text-zinc-50 shadow-sm">
-                      R${" "}
-                      {Number(product.price).toLocaleString("pt-BR", {
-                        minimumFractionDigits: 2,
-                      })}
+                    <div className="absolute top-3 right-3 flex flex-col items-end gap-2">
+                      {product.discountPercentage && (
+                        <div className="bg-red-600 text-white px-2 py-1 rounded-lg text-xs font-bold shadow-sm animate-pulse">
+                          -{product.discountPercentage}%
+                        </div>
+                      )}
+                      <div className="bg-white/90 dark:bg-zinc-800/90 backdrop-blur px-2 py-1 rounded-lg text-xs font-bold text-zinc-900 dark:text-zinc-50 shadow-sm">
+                        R${" "}
+                        {Number(product.price).toLocaleString("pt-BR", {
+                          minimumFractionDigits: 2,
+                        })}
+                      </div>
                     </div>
                   </div>
                   <div className="p-4">
                     <h3 className="font-bold text-zinc-900 dark:text-zinc-50 line-clamp-1">
                       {product.name}
                     </h3>
-                    <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-                      {product.restaurant.name}
-                    </p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                        {product.restaurant.name}
+                      </p>
+                      {product.originalPrice && (
+                        <p className="text-xs text-zinc-400 line-through">
+                          R$ {product.originalPrice.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                        </p>
+                      )}
+                    </div>
                     <button className="mt-4 w-full bg-zinc-100 hover:bg-red-600 hover:text-white text-zinc-900 font-bold py-2 rounded-xl transition-colors dark:bg-zinc-800 dark:text-zinc-50 dark:hover:bg-red-600">
                       Adicionar
                     </button>

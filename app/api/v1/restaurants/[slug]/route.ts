@@ -12,6 +12,9 @@ export async function GET(
       where: { slug },
       include: {
         address: true,
+        coupons: {
+          where: { active: true },
+        },
         categories: {
           include: {
             products: {
@@ -29,15 +32,41 @@ export async function GET(
       );
     }
 
-    // Transform Decimal to Number for JSON serialization
+    // Transform Decimal to Number and calculate discounts
     const sanitizedRestaurant = {
       ...restaurant,
       categories: restaurant.categories.map((category) => ({
         ...category,
-        products: category.products.map((product) => ({
-          ...product,
-          price: Number(product.price),
-        })),
+        products: category.products.map((product) => {
+          const price = Number(product.price);
+          
+          // Find applicable coupons
+          const applicableCoupons = restaurant.coupons.filter(coupon => 
+            coupon.active && (
+              coupon.productId === product.id ||
+              (coupon.categoryId === product.categoryId && !coupon.productId) ||
+              (!coupon.categoryId && !coupon.productId)
+            )
+          );
+
+          let discountedPrice = price;
+          let discountPercentage = 0;
+
+          if (applicableCoupons.length > 0) {
+            const bestCoupon = applicableCoupons.reduce((prev, curr) => 
+              prev.percentage > curr.percentage ? prev : curr
+            );
+            discountPercentage = bestCoupon.percentage;
+            discountedPrice = price * (1 - discountPercentage / 100);
+          }
+
+          return {
+            ...product,
+            price: discountedPrice,
+            originalPrice: discountPercentage > 0 ? price : undefined,
+            discountPercentage: discountPercentage > 0 ? discountPercentage : undefined,
+          };
+        }),
       })),
     };
 

@@ -12,7 +12,8 @@ import {
   Settings, 
   ChevronRight,
   MoreVertical,
-  Store
+  Store,
+  Ticket
 } from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
 import { ImageUploader } from "@/components/ImageUploader";
@@ -20,19 +21,24 @@ import {
   getDashboardData, 
   saveProductAction, 
   deleteProductAction, 
-  updateStoreAction 
+  updateStoreAction,
+  saveCouponAction,
+  deleteCouponAction
 } from "@/app/actions/dashboard";
 
 const CATEGORIES = ["Lanches", "Acompanhamentos", "Bebidas", "Sobremesas"];
 
 export default function VendorDashboard() {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<"products" | "store">("products");
+  const [activeTab, setActiveTab] = useState<"products" | "store" | "coupons">("products");
   const [products, setProducts] = useState<any[]>([]);
+  const [coupons, setCoupons] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
   const [storeData, setStoreData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [isEditing, setIsEditing] = useState(false);
+  const [isAddingCoupon, setIsAddingCoupon] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [currentProduct, setCurrentProduct] = useState<any>(null);
   const [productImage, setProductImage] = useState("");
@@ -43,6 +49,8 @@ export default function VendorDashboard() {
         const result = await getDashboardData(user.id);
         if (result.success) {
           setProducts(result.products || []);
+          setCoupons(result.coupons || []);
+          setCategories(result.categories || []);
           setStoreData(result.restaurant);
         }
         setIsLoading(false);
@@ -125,6 +133,39 @@ export default function VendorDashboard() {
     setIsSaving(false);
   };
 
+  const handleSaveCoupon = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!storeData?.id) return;
+
+    setIsSaving(true);
+    const form = e.target as HTMLFormElement;
+    const formData = new FormData(form);
+
+    const result = await saveCouponAction(formData, storeData.id);
+
+    if (result.success) {
+      const refresh = await getDashboardData(user!.id);
+      if (refresh.success) {
+        setCoupons(refresh.coupons || []);
+      }
+      setIsAddingCoupon(false);
+    } else {
+      alert(result.error);
+    }
+    setIsSaving(false);
+  };
+
+  const handleDeleteCoupon = async (id: string) => {
+    if (confirm("Tem certeza que deseja excluir este cupom?")) {
+      const result = await deleteCouponAction(id);
+      if (result.success) {
+        setCoupons(coupons.filter(c => c.id !== id));
+      } else {
+        alert(result.error);
+      }
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 text-zinc-500">
@@ -178,6 +219,17 @@ export default function VendorDashboard() {
             >
               <Store className="h-5 w-5" />
               Dados da Loja
+            </button>
+            <button 
+              onClick={() => setActiveTab("coupons")}
+              className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium transition-colors ${
+                activeTab === "coupons" 
+                ? "bg-red-50 text-red-600 dark:bg-red-900/20" 
+                : "text-zinc-600 hover:bg-zinc-50 dark:text-zinc-400 dark:hover:bg-zinc-800"
+              }`}
+            >
+              <Ticket className="h-5 w-5" />
+              Cupons
             </button>
             <Link href="#" className="flex items-center gap-3 px-4 py-2.5 rounded-lg text-zinc-600 hover:bg-zinc-50 dark:text-zinc-400 dark:hover:bg-zinc-800 transition-colors">
               <Settings className="h-5 w-5" />
@@ -290,7 +342,7 @@ export default function VendorDashboard() {
                   </table>
                 </div>
               </>
-            ) : (
+            ) : activeTab === "store" ? (
               <div className="space-y-8">
                 <header>
                   <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">Dados da Loja</h1>
@@ -376,6 +428,71 @@ export default function VendorDashboard() {
                     </button>
                   </div>
                 </form>
+              </div>
+            ) : (
+              <div className="space-y-8">
+                <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div>
+                    <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">Gerenciar Cupons</h1>
+                    <p className="text-sm text-zinc-500 dark:text-zinc-400">Crie cupons de desconto para sua loja, categorias ou produtos</p>
+                  </div>
+                  
+                  <button 
+                    onClick={() => setIsAddingCoupon(true)}
+                    className="flex items-center justify-center gap-2 bg-red-600 text-white px-4 py-2.5 rounded-lg font-semibold hover:bg-red-700 transition-colors shadow-sm"
+                  >
+                    <Plus className="h-5 w-5" />
+                    Novo Cupom
+                  </button>
+                </header>
+
+                <div className="bg-white rounded-xl border border-zinc-200 overflow-hidden dark:bg-zinc-900 dark:border-zinc-800 shadow-sm">
+                  <table className="w-full text-left">
+                    <thead className="bg-zinc-50 border-b border-zinc-200 dark:bg-zinc-800 dark:border-zinc-700">
+                      <tr>
+                        <th className="px-6 py-4 text-xs font-bold text-zinc-500 uppercase tracking-wider">Código</th>
+                        <th className="px-6 py-4 text-xs font-bold text-zinc-500 uppercase tracking-wider">Desconto</th>
+                        <th className="px-6 py-4 text-xs font-bold text-zinc-500 uppercase tracking-wider">Aplicável a</th>
+                        <th className="px-6 py-4 text-xs font-bold text-zinc-500 uppercase tracking-wider text-right">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                      {coupons.map((coupon) => (
+                        <tr key={coupon.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors">
+                          <td className="px-6 py-4">
+                            <span className="font-mono font-bold text-red-600 bg-red-50 px-2 py-1 rounded dark:bg-red-900/20">
+                              {coupon.code}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 font-bold text-zinc-900 dark:text-zinc-50">
+                            {coupon.percentage}%
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="flex flex-col">
+                              <span className="text-sm font-medium text-zinc-900 dark:text-zinc-50">{coupon.scope}</span>
+                              <span className="text-xs text-zinc-500 dark:text-zinc-400">{coupon.scopeName}</span>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                            <button 
+                              onClick={() => handleDeleteCoupon(coupon.id)}
+                              className="p-2 text-zinc-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors dark:hover:bg-red-900/20"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                      {coupons.length === 0 && (
+                        <tr>
+                          <td colSpan={4} className="px-6 py-12 text-center text-zinc-500">
+                            Nenhum cupom cadastrado ainda.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </div>
@@ -469,6 +586,112 @@ export default function VendorDashboard() {
                   className="flex-1 px-4 py-2.5 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700 shadow-sm disabled:opacity-50"
                 >
                   {isSaving ? "Salvando..." : "Salvar"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* New Coupon Modal */}
+      {isAddingCoupon && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md bg-white rounded-2xl shadow-xl dark:bg-zinc-900 overflow-hidden">
+            <div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex justify-between items-center">
+              <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
+                Novo Cupom de Desconto
+              </h3>
+              <button onClick={() => setIsAddingCoupon(false)} className="text-zinc-400 hover:text-zinc-600">
+                <Plus className="h-6 w-6 rotate-45" />
+              </button>
+            </div>
+            
+            <form onSubmit={handleSaveCoupon} className="p-6 space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Código do Cupom</label>
+                  <input 
+                    name="code"
+                    placeholder="Ex: PROMO10"
+                    required
+                    disabled={isSaving}
+                    className="w-full px-4 py-2 rounded-lg border border-zinc-300 focus:ring-2 focus:ring-red-500 focus:outline-none dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-50 uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Desconto (%)</label>
+                  <input 
+                    name="percentage"
+                    type="number"
+                    min="1"
+                    max="100"
+                    required
+                    disabled={isSaving}
+                    className="w-full px-4 py-2 rounded-lg border border-zinc-300 focus:ring-2 focus:ring-red-500 focus:outline-none dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-50"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Aplicar a</label>
+                <select 
+                  name="scope"
+                  required
+                  disabled={isSaving}
+                  onChange={(e) => {
+                    const select = document.getElementById('scope-id-select') as HTMLSelectElement;
+                    if (e.target.value === 'store') {
+                      select.disabled = true;
+                      select.required = false;
+                    } else {
+                      select.disabled = false;
+                      select.required = true;
+                    }
+                  }}
+                  className="w-full px-4 py-2 rounded-lg border border-zinc-300 focus:ring-2 focus:ring-red-500 focus:outline-none dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-50"
+                >
+                  <option value="store">Toda a loja</option>
+                  <option value="category">Categoria específica</option>
+                  <option value="product">Produto específico</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Selecionar Item (se aplicável)</label>
+                <select 
+                  id="scope-id-select"
+                  name="scopeId"
+                  disabled={true}
+                  className="w-full px-4 py-2 rounded-lg border border-zinc-300 focus:ring-2 focus:ring-red-500 focus:outline-none dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-50 disabled:bg-zinc-100 dark:disabled:bg-zinc-800/50"
+                >
+                  <optgroup label="Categorias">
+                    {categories.map(cat => (
+                      <option key={cat.id} value={cat.id}>{cat.name}</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Produtos">
+                    {products.map(prod => (
+                      <option key={prod.id} value={prod.id}>{prod.name}</option>
+                    ))}
+                  </optgroup>
+                </select>
+              </div>
+
+              <div className="flex gap-3 pt-4">
+                <button 
+                  type="button"
+                  onClick={() => setIsAddingCoupon(false)}
+                  disabled={isSaving}
+                  className="flex-1 px-4 py-2.5 rounded-lg border border-zinc-300 text-zinc-700 font-semibold hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                >
+                  Cancelar
+                </button>
+                <button 
+                  type="submit"
+                  disabled={isSaving}
+                  className="flex-1 px-4 py-2.5 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700 shadow-sm disabled:opacity-50"
+                >
+                  {isSaving ? "Salvando..." : "Criar Cupom"}
                 </button>
               </div>
             </form>

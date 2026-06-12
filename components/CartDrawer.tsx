@@ -1,13 +1,47 @@
 "use client";
 
 import { useCart } from "@/components/CartContext";
-import { ShoppingBag, X, Plus, Minus, Trash2 } from "lucide-react";
+import { ShoppingBag, X, Plus, Minus, Trash2, Ticket } from "lucide-react";
 import { useState } from "react";
 import { RemoteImage } from "./RemoteImage";
+import { validateCouponAction } from "@/app/actions/cart";
 
 export function CartDrawer() {
   const [isOpen, setIsOpen] = useState(false);
-  const { items, removeItem, updateQuantity, total, itemCount } = useCart();
+  const [couponCode, setCouponCode] = useState("");
+  const [isValidating, setIsValidating] = useState(false);
+  const [couponError, setCouponError] = useState("");
+
+  const { 
+    items, 
+    removeItem, 
+    updateQuantity, 
+    total, 
+    subtotal,
+    discount,
+    itemCount, 
+    restaurantId,
+    appliedCoupon,
+    applyCoupon,
+    removeCoupon
+  } = useCart();
+
+  const handleApplyCoupon = async () => {
+    if (!couponCode || !restaurantId) return;
+    
+    setIsValidating(true);
+    setCouponError("");
+    
+    const result = await validateCouponAction(couponCode, restaurantId);
+    
+    if (result.success) {
+      applyCoupon(result.coupon);
+      setCouponCode("");
+    } else {
+      setCouponError(result.error || "Erro ao aplicar cupom");
+    }
+    setIsValidating(false);
+  };
 
   if (itemCount === 0 && !isOpen) return null;
 
@@ -124,11 +158,68 @@ export function CartDrawer() {
 
           {/* Footer */}
           {items.length > 0 && (
-            <div className="p-6 border-t dark:border-zinc-800 space-y-4">
-              <div className="flex items-center justify-between text-lg font-bold">
-                <span>Total</span>
-                <span className="text-red-600">R$ {total.toFixed(2)}</span>
+            <div className="p-6 border-t dark:border-zinc-800 space-y-4 bg-zinc-50/50 dark:bg-zinc-900/50">
+              {/* Coupon Section */}
+              {!appliedCoupon ? (
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Ticket className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+                      <input
+                        type="text"
+                        placeholder="Possui um cupom?"
+                        className="w-full pl-9 pr-4 py-2 text-sm rounded-lg border border-zinc-200 focus:ring-2 focus:ring-red-500 focus:outline-none dark:bg-zinc-800 dark:border-zinc-700"
+                        value={couponCode}
+                        onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                      />
+                    </div>
+                    <button
+                      onClick={handleApplyCoupon}
+                      disabled={isValidating || !couponCode}
+                      className="bg-zinc-900 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-zinc-800 transition-colors disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+                    >
+                      {isValidating ? "..." : "Aplicar"}
+                    </button>
+                  </div>
+                  {couponError && (
+                    <p className="text-xs text-red-600 font-medium">{couponError}</p>
+                  )}
+                </div>
+              ) : (
+                <div className="flex items-center justify-between p-3 bg-red-50 dark:bg-red-900/10 border border-red-100 dark:border-red-900/30 rounded-lg">
+                  <div className="flex items-center gap-2">
+                    <Ticket className="h-4 w-4 text-red-600" />
+                    <div>
+                      <p className="text-sm font-bold text-red-600">Cupom: {appliedCoupon.code}</p>
+                      <p className="text-xs text-red-500">Desconto de {appliedCoupon.percentage}% aplicado</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={removeCoupon}
+                    className="text-xs font-bold text-red-600 hover:underline"
+                  >
+                    Remover
+                  </button>
+                </div>
+              )}
+
+              <div className="space-y-2 pt-2">
+                <div className="flex items-center justify-between text-zinc-500 text-sm">
+                  <span>Subtotal</span>
+                  <span>R$ {subtotal.toFixed(2)}</span>
+                </div>
+                {discount > 0 && (
+                  <div className="flex items-center justify-between text-green-600 text-sm font-medium">
+                    <span>Desconto</span>
+                    <span>- R$ {discount.toFixed(2)}</span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between text-lg font-bold border-t dark:border-zinc-800 pt-2">
+                  <span>Total</span>
+                  <span className="text-red-600">R$ {total.toFixed(2)}</span>
+                </div>
               </div>
+
               <button
                 className="w-full bg-red-600 text-white py-4 rounded-xl font-bold text-lg hover:bg-red-700 transition-colors shadow-lg shadow-red-600/20"
               >
