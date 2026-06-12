@@ -3,12 +3,12 @@ import { NextResponse } from "next/server";
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const userId = request.headers.get("x-user-id");
     const userRole = request.headers.get("x-user-role");
-    const { id: productId } = params;
+    const { id: productId } = await params;
 
     if (!userId || userRole !== "SELLER") {
       return NextResponse.json(
@@ -84,12 +84,12 @@ export async function PATCH(
 
 export async function DELETE(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const userId = request.headers.get("x-user-id");
     const userRole = request.headers.get("x-user-role");
-    const { id: productId } = params;
+    const { id: productId } = await params;
 
     if (!userId || userRole !== "SELLER") {
       return NextResponse.json(

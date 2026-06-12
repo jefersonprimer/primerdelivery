@@ -25,14 +25,23 @@ export async function POST(request: Request) {
 
     // Buscar preços atuais dos produtos no banco para evitar fraude/erros
     const productIds = items.map((item: any) => item.productId);
-    const products = await prisma.product.findMany({
-      where: {
-        id: { in: productIds },
-        restaurantId: restaurantId,
-      },
-    });
+    const [products, restaurant] = await Promise.all([
+      prisma.product.findMany({
+        where: {
+          id: { in: productIds },
+          restaurantId: restaurantId,
+        },
+      }),
+      prisma.restaurant.findUnique({
+        where: { id: restaurantId },
+        select: {
+          deliveryFee: true,
+          freeDeliveryThreshold: true,
+        },
+      }),
+    ]);
 
-    if (products.length !== productIds.length) {
+    if (products.length !== productIds.length || !restaurant) {
       return NextResponse.json(
         { success: false, error: "Um ou mais produtos não foram encontrados neste restaurante" },
         { status: 400 }
@@ -40,12 +49,11 @@ export async function POST(request: Request) {
     }
 
     // Calcular o total e preparar os itens do pedido
-    let total = 0;
+    let subtotal = 0;
     const orderItemsData = items.map((item: any) => {
       const product = products.find((p) => p.id === item.productId);
       const price = Number(product!.price);
-      const subtotal = price * item.quantity;
-      total += subtotal;
+      subtotal += price * item.quantity;
 
       return {
         productId: item.productId,
@@ -54,11 +62,16 @@ export async function POST(request: Request) {
       };
     });
 
+    const isFreeDelivery = restaurant.freeDeliveryThreshold !== null && subtotal >= Number(restaurant.freeDeliveryThreshold);
+    const deliveryFee = isFreeDelivery ? 0 : Number(restaurant.deliveryFee);
+    const total = subtotal + deliveryFee;
+
     // Criar o pedido, itens e pagamento em uma transação
     const order = await prisma.order.create({
       data: {
         userId,
         restaurantId,
+        deliveryFee,
         total,
         status: "PENDING",
         items: {
@@ -123,6 +136,7 @@ export async function GET(request: Request) {
     const sanitizedOrders = orders.map(order => ({
       ...order,
       total: Number(order.total),
+      deliveryFee: Number(order.deliveryFee),
       items: order.items.map(item => ({
         ...item,
         price: Number(item.price)

@@ -3,12 +3,12 @@ import { NextResponse } from "next/server";
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const userId = request.headers.get("x-user-id");
     const userRole = request.headers.get("x-user-role");
-    const { id: orderId } = params;
+    const { id: orderId } = await params;
 
     if (!userId || userRole !== "SELLER") {
       return NextResponse.json(

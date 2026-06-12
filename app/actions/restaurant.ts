@@ -91,7 +91,11 @@ export async function registerRestaurantAction(formData: FormData, userId: strin
 
     return {
       success: true,
-      restaurant,
+      restaurant: {
+        ...restaurant,
+        deliveryFee: Number(restaurant.deliveryFee),
+        freeDeliveryThreshold: restaurant.freeDeliveryThreshold ? Number(restaurant.freeDeliveryThreshold) : null,
+      },
       user: {
         id: updatedUser.id,
         name: updatedUser.name,
@@ -104,5 +108,27 @@ export async function registerRestaurantAction(formData: FormData, userId: strin
   } catch (error) {
     console.error("Restaurant registration error:", error);
     return { error: "Ocorreu um erro ao cadastrar o restaurante" };
+  }
+}
+
+export async function getRestaurantDeliveryInfo(restaurantId: string) {
+  try {
+    const restaurant = await prisma.restaurant.findUnique({
+      where: { id: restaurantId },
+      select: {
+        deliveryFee: true,
+        freeDeliveryThreshold: true,
+      },
+    });
+
+    if (!restaurant) return null;
+
+    return {
+      deliveryFee: Number(restaurant.deliveryFee),
+      freeDeliveryThreshold: restaurant.freeDeliveryThreshold ? Number(restaurant.freeDeliveryThreshold) : null,
+    };
+  } catch (error) {
+    console.error("Error fetching restaurant delivery info:", error);
+    return null;
   }
 }

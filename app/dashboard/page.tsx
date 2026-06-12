@@ -526,6 +526,29 @@ export default function VendorDashboard() {
                           className="w-full px-4 py-2 rounded-lg border border-zinc-300 focus:ring-2 focus:ring-red-500 focus:outline-none dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-50"
                         />
                       </div>
+                      <div>
+                        <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Taxa de Entrega (R$)</label>
+                        <input 
+                          name="deliveryFee"
+                          type="number"
+                          step="0.01"
+                          defaultValue={storeData.deliveryFee}
+                          disabled={isSaving}
+                          className="w-full px-4 py-2 rounded-lg border border-zinc-300 focus:ring-2 focus:ring-red-500 focus:outline-none dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-50"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Entrega Grátis acima de (R$)</label>
+                        <input 
+                          name="freeDeliveryThreshold"
+                          type="number"
+                          step="0.01"
+                          defaultValue={storeData.freeDeliveryThreshold || ""}
+                          placeholder="Ex: 50.00 (deixe vazio para desativar)"
+                          disabled={isSaving}
+                          className="w-full px-4 py-2 rounded-lg border border-zinc-300 focus:ring-2 focus:ring-red-500 focus:outline-none dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-50"
+                        />
+                      </div>
                     </div>
 
                     <div>

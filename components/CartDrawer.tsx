@@ -19,6 +19,8 @@ export function CartDrawer() {
     total, 
     subtotal,
     discount,
+    deliveryCost,
+    freeDeliveryThreshold,
     itemCount, 
     restaurantId,
     appliedCoupon,
@@ -203,6 +205,30 @@ export function CartDrawer() {
                 </div>
               )}
 
+              {freeDeliveryThreshold && (
+                <div className="bg-white dark:bg-zinc-900 border dark:border-zinc-800 rounded-lg p-3">
+                  {deliveryCost === 0 ? (
+                    <div className="flex items-center gap-2 text-green-600">
+                      <div className="h-2 w-2 rounded-full bg-green-600 animate-pulse" />
+                      <span className="text-xs font-bold">Parabéns! Você ganhou entrega grátis.</span>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="text-zinc-500">Faltam <span className="font-bold text-zinc-900 dark:text-zinc-50">R$ {(freeDeliveryThreshold - (subtotal - discount)).toFixed(2)}</span> para entrega grátis</span>
+                        <span className="font-bold text-red-600">{Math.round(((subtotal - discount) / freeDeliveryThreshold) * 100)}%</span>
+                      </div>
+                      <div className="h-1.5 w-full bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
+                        <div 
+                          className="h-full bg-red-600 transition-all duration-500" 
+                          style={{ width: `${Math.min(100, ((subtotal - discount) / freeDeliveryThreshold) * 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="space-y-2 pt-2">
                 <div className="flex items-center justify-between text-zinc-500 text-sm">
                   <span>Subtotal</span>
@@ -214,6 +240,12 @@ export function CartDrawer() {
                     <span>- R$ {discount.toFixed(2)}</span>
                   </div>
                 )}
+                <div className="flex items-center justify-between text-zinc-500 text-sm">
+                  <span>Taxa de entrega</span>
+                  <span className={deliveryCost === 0 ? "text-green-600 font-bold" : ""}>
+                    {deliveryCost === 0 ? "Grátis" : `R$ ${deliveryCost.toFixed(2)}`}
+                  </span>
+                </div>
                 <div className="flex items-center justify-between text-lg font-bold border-t dark:border-zinc-800 pt-2">
                   <span>Total</span>
                   <span className="text-red-600">R$ {total.toFixed(2)}</span>

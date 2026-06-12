@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { useAuth } from "./AuthContext";
 import { syncCart, getCart } from "@/app/actions/cart";
+import { getRestaurantDeliveryInfo } from "@/app/actions/restaurant";
 
 export interface CartItem {
   id: string;
@@ -25,6 +26,8 @@ interface CartContextType {
   total: number;
   subtotal: number;
   discount: number;
+  deliveryCost: number;
+  freeDeliveryThreshold: number | null;
   itemCount: number;
   restaurantId: string | null;
   appliedCoupon: any | null;
@@ -36,6 +39,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [restaurantId, setRestaurantId] = useState<string | null>(null);
   const [appliedCoupon, setAppliedCoupon] = useState<any | null>(null);
+  const [deliveryFee, setDeliveryFee] = useState<number>(0);
+  const [freeDeliveryThreshold, setFreeDeliveryThreshold] = useState<number | null>(null);
   const { user } = useAuth();
   const [isInitialLoad, setIsInitialLoad] = useState(true);
 
@@ -79,6 +84,23 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       syncCart(user.id, restaurantId, items);
     }
   }, [items, restaurantId, user, isInitialLoad, appliedCoupon]);
+
+  // Fetch restaurant delivery info
+  useEffect(() => {
+    async function loadDeliveryInfo() {
+      if (restaurantId) {
+        const info = await getRestaurantDeliveryInfo(restaurantId);
+        if (info) {
+          setDeliveryFee(info.deliveryFee);
+          setFreeDeliveryThreshold(info.freeDeliveryThreshold);
+        }
+      } else {
+        setDeliveryFee(0);
+        setFreeDeliveryThreshold(null);
+      }
+    }
+    loadDeliveryInfo();
+  }, [restaurantId]);
 
   const addItem = (product: any, resId: string) => {
     if (restaurantId && restaurantId !== resId) {
@@ -174,7 +196,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  const total = subtotal - discount;
+  const isFreeDelivery = freeDeliveryThreshold !== null && (subtotal - discount) >= freeDeliveryThreshold;
+  const deliveryCost = isFreeDelivery ? 0 : deliveryFee;
+
+  const total = subtotal - discount + deliveryCost;
   const itemCount = items.reduce((acc, item) => acc + item.quantity, 0);
 
   return (
@@ -190,6 +215,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         total,
         subtotal,
         discount,
+        deliveryCost,
+        freeDeliveryThreshold,
         itemCount,
         restaurantId,
         appliedCoupon,

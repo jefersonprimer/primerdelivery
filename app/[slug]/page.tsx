@@ -24,6 +24,15 @@ const getRestaurantData = async (slug: string) => {
 
     return {
       ...restaurant,
+      deliveryFee: Number(restaurant.deliveryFee),
+      freeDeliveryThreshold: restaurant.freeDeliveryThreshold ? Number(restaurant.freeDeliveryThreshold) : null,
+      categories: restaurant.categories.map(category => ({
+        ...category,
+        products: category.products.map(product => ({
+          ...product,
+          price: Number(product.price)
+        }))
+      })),
       rating: 4.8, // Default rating for now
       deliveryTime: "30-45 min", // Default time for now
       banner: restaurant.banner || "https://images.unsplash.com/photo-1513104890138-7c749659a591?q=80&w=2070&auto=format&fit=crop",

@@ -40,6 +40,8 @@ export async function getDashboardData(userId: string) {
         banner: restaurant.banner,
         openingHours: restaurant.openingHours,
         isManualClosed: restaurant.isManualClosed,
+        deliveryFee: Number(restaurant.deliveryFee),
+        freeDeliveryThreshold: restaurant.freeDeliveryThreshold ? Number(restaurant.freeDeliveryThreshold) : null,
       },
       categories: restaurant.categories.map(c => ({ id: c.id, name: c.name })),
       products: restaurant.products.map((p) => ({
@@ -145,6 +147,8 @@ export async function updateStoreAction(formData: FormData, restaurantId: string
   const banner = formData.get("storeBanner") as string;
   const isManualClosed = formData.get("isManualClosed") === "true";
   const openingHours = formData.get("openingHours") ? JSON.parse(formData.get("openingHours") as string) : null;
+  const deliveryFee = parseFloat(formData.get("deliveryFee") as string) || 0;
+  const freeDeliveryThreshold = formData.get("freeDeliveryThreshold") ? parseFloat(formData.get("freeDeliveryThreshold") as string) : null;
 
   try {
     await prisma.restaurant.update({
@@ -157,6 +161,8 @@ export async function updateStoreAction(formData: FormData, restaurantId: string
         banner,
         isManualClosed,
         openingHours,
+        deliveryFee,
+        freeDeliveryThreshold,
       },
     });
     revalidatePath("/dashboard");

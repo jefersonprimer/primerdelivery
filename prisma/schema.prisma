@@ -85,6 +85,8 @@ model Restaurant {
   address         Address?   @relation(fields: [addressId], references: [id])
   openingHours    Json?      // Opening hours schedule
   isManualClosed  Boolean    @default(false)
+  deliveryFee     Decimal    @default(0)
+  freeDeliveryThreshold Decimal?
   createdAt       DateTime   @default(now())
   categories      Category[]
   products        Product[]
@@ -138,9 +140,10 @@ model Order {
   userId       String
   user         User        @relation(fields: [userId], references: [id])
   restaurantId String
-  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id])
-  total        Decimal
-  status       OrderStatus @default(PENDING)
+  restaurant      Restaurant  @relation(fields: [restaurantId], references: [id])
+  deliveryFee     Decimal     @default(0)
+  total           Decimal
+  status          OrderStatus @default(PENDING)
   createdAt    DateTime    @default(now())
   items        OrderItem[]
   payment      Payment?
