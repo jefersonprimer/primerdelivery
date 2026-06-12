@@ -2,6 +2,7 @@ import { RemoteImage } from "@/components/RemoteImage";
 import { notFound } from "next/navigation";
 import { Star, Clock, MapPin, Phone, Info } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { ProductItem } from "@/components/ProductItem";
 
 const getRestaurantData = async (slug: string) => {
   try {
@@ -114,30 +115,11 @@ export default async function RestaurantStorefront({ params }: { params: Promise
                 <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-50 mb-6">{category.name}</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {category.products.map((product: any) => (
-                    <div 
-                      key={product.id}
-                      className="group flex gap-4 p-4 rounded-xl border border-zinc-200 bg-white hover:border-red-200 hover:shadow-md transition-all dark:border-zinc-800 dark:bg-zinc-900/50 dark:hover:border-red-900/50 cursor-pointer"
-                    >
-                      <div className="flex-1 space-y-1">
-                        <h4 className="font-semibold text-zinc-900 dark:text-zinc-50 group-hover:text-red-600 transition-colors">
-                          {product.name}
-                        </h4>
-                        <p className="text-sm text-zinc-500 dark:text-zinc-400 line-clamp-2">
-                          {product.description}
-                        </p>
-                        <p className="pt-2 font-medium text-zinc-900 dark:text-zinc-50">
-                          R$ {Number(product.price).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                        </p>
-                      </div>
-                      <div className="relative h-24 w-24 overflow-hidden rounded-lg shrink-0">
-                        <RemoteImage
-                          src={product.image || "https://images.unsplash.com/photo-1574071318508-1cdbad80ad38?q=80&w=2070&auto=format&fit=crop"}
-                          alt={product.name}
-                          fill
-                          className="object-cover group-hover:scale-105 transition-transform duration-300"
-                        />
-                      </div>
-                    </div>
+                    <ProductItem 
+                      key={product.id} 
+                      product={product} 
+                      restaurantId={restaurant.id} 
+                    />
                   ))}
                 </div>
               </section>

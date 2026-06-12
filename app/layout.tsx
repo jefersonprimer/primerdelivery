@@ -20,6 +20,8 @@ export const metadata: Metadata = {
 };
 
 import { AuthProvider } from "@/components/AuthContext";
+import { CartProvider } from "@/components/CartContext";
+import { CartDrawer } from "@/components/CartDrawer";
 
 export default function RootLayout({
   children,
@@ -33,9 +35,12 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <AuthProvider>
-          <Header />
-          <main className="flex-1">{children}</main>
-          <Footer />
+          <CartProvider>
+            <Header />
+            <main className="flex-1">{children}</main>
+            <CartDrawer />
+            <Footer />
+          </CartProvider>
         </AuthProvider>
       </body>
     </html>
