@@ -134,4 +134,3 @@ export default async function RestaurantStorefront({ params }: { params: Promise
     </div>
   );
 }
-
