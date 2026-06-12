@@ -13,34 +13,39 @@ import {
   ChevronRight,
   MoreVertical,
   Store,
-  Ticket
+  Ticket,
+  Tags
 } from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
 import { ImageUploader } from "@/components/ImageUploader";
+import { OpeningHoursEditor } from "@/components/OpeningHoursEditor";
 import { 
   getDashboardData, 
   saveProductAction, 
   deleteProductAction, 
   updateStoreAction,
   saveCouponAction,
-  deleteCouponAction
+  deleteCouponAction,
+  saveCategoryAction,
+  deleteCategoryAction
 } from "@/app/actions/dashboard";
-
-const CATEGORIES = ["Lanches", "Acompanhamentos", "Bebidas", "Sobremesas"];
 
 export default function VendorDashboard() {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<"products" | "store" | "coupons">("products");
+  const [activeTab, setActiveTab] = useState<"products" | "categories" | "store" | "coupons">("products");
   const [products, setProducts] = useState<any[]>([]);
   const [coupons, setCoupons] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [storeData, setStoreData] = useState<any>(null);
+  const [hours, setHours] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [isEditing, setIsEditing] = useState(false);
+  const [isEditingCategory, setIsEditingCategory] = useState(false);
   const [isAddingCoupon, setIsAddingCoupon] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [currentProduct, setCurrentProduct] = useState<any>(null);
+  const [currentCategory, setCurrentCategory] = useState<any>(null);
   const [productImage, setProductImage] = useState("");
 
   useEffect(() => {
@@ -52,6 +57,7 @@ export default function VendorDashboard() {
           setCoupons(result.coupons || []);
           setCategories(result.categories || []);
           setStoreData(result.restaurant);
+          setHours(result.restaurant.openingHours);
         }
         setIsLoading(false);
       }
@@ -82,6 +88,21 @@ export default function VendorDashboard() {
     setIsSaving(true);
     const form = e.target as HTMLFormElement;
     const formData = new FormData(form);
+    
+    // Normalize price (replace comma with dot)
+    const priceStr = formData.get("price") as string;
+    if (priceStr) {
+      const normalizedPrice = priceStr.replace(",", ".");
+      formData.set("price", normalizedPrice);
+    }
+    
+    // Get category name from the ID
+    const categoryId = formData.get("category") as string;
+    const category = categories.find(c => c.id === categoryId);
+    if (category) {
+      formData.set("category", category.name);
+    }
+
     formData.set("image", productImage);
     
     const result = await saveProductAction(formData, storeData.id, currentProduct?.id);
@@ -111,6 +132,40 @@ export default function VendorDashboard() {
     setProductImage("");
   };
 
+  const handleSaveCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!storeData?.id) return;
+
+    setIsSaving(true);
+    const form = e.target as HTMLFormElement;
+    const name = form.categoryName.value;
+
+    const result = await saveCategoryAction(name, storeData.id, currentCategory?.id);
+
+    if (result.success) {
+      const refresh = await getDashboardData(user!.id);
+      if (refresh.success) {
+        setCategories(refresh.categories || []);
+      }
+      setIsEditingCategory(false);
+      setCurrentCategory(null);
+    } else {
+      alert(result.error);
+    }
+    setIsSaving(false);
+  };
+
+  const handleDeleteCategory = async (id: string) => {
+    if (confirm("Tem certeza que deseja excluir esta categoria?")) {
+      const result = await deleteCategoryAction(id);
+      if (result.success) {
+        setCategories(categories.filter(c => c.id !== id));
+      } else {
+        alert(result.error);
+      }
+    }
+  };
+
   const handleSaveStore = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!storeData?.id) return;
@@ -118,6 +173,7 @@ export default function VendorDashboard() {
     setIsSaving(true);
     const form = e.target as HTMLFormElement;
     const formData = new FormData(form);
+    formData.set("openingHours", JSON.stringify(hours));
     
     const result = await updateStoreAction(formData, storeData.id);
     
@@ -125,6 +181,7 @@ export default function VendorDashboard() {
       const refresh = await getDashboardData(user!.id);
       if (refresh.success) {
         setStoreData(refresh.restaurant);
+        setHours(refresh.restaurant.openingHours);
       }
       alert("Dados da loja atualizados com sucesso!");
     } else {
@@ -208,6 +265,17 @@ export default function VendorDashboard() {
             >
               <Package className="h-5 w-5" />
               Produtos
+            </button>
+            <button 
+              onClick={() => setActiveTab("categories")}
+              className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium transition-colors ${
+                activeTab === "categories" 
+                ? "bg-red-50 text-red-600 dark:bg-red-900/20" 
+                : "text-zinc-600 hover:bg-zinc-50 dark:text-zinc-400 dark:hover:bg-zinc-800"
+              }`}
+            >
+              <Tags className="h-5 w-5" />
+              Categorias
             </button>
             <button 
               onClick={() => setActiveTab("store")}
@@ -342,6 +410,76 @@ export default function VendorDashboard() {
                   </table>
                 </div>
               </>
+            ) : activeTab === "categories" ? (
+              <div className="space-y-8">
+                <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div>
+                    <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">Gerenciar Categorias</h1>
+                    <p className="text-sm text-zinc-500 dark:text-zinc-400">Organize seus produtos em categorias para facilitar a navegação</p>
+                  </div>
+                  
+                  <button 
+                    onClick={() => {
+                      setCurrentCategory(null);
+                      setIsEditingCategory(true);
+                    }}
+                    className="flex items-center justify-center gap-2 bg-red-600 text-white px-4 py-2.5 rounded-lg font-semibold hover:bg-red-700 transition-colors shadow-sm"
+                  >
+                    <Plus className="h-5 w-5" />
+                    Nova Categoria
+                  </button>
+                </header>
+
+                <div className="bg-white rounded-xl border border-zinc-200 overflow-hidden dark:bg-zinc-900 dark:border-zinc-800 shadow-sm">
+                  <table className="w-full text-left">
+                    <thead className="bg-zinc-50 border-b border-zinc-200 dark:bg-zinc-800 dark:border-zinc-700">
+                      <tr>
+                        <th className="px-6 py-4 text-xs font-bold text-zinc-500 uppercase tracking-wider">Nome</th>
+                        <th className="px-6 py-4 text-xs font-bold text-zinc-500 uppercase tracking-wider">Produtos</th>
+                        <th className="px-6 py-4 text-xs font-bold text-zinc-500 uppercase tracking-wider text-right">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                      {categories.map((category) => (
+                        <tr key={category.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors">
+                          <td className="px-6 py-4 font-semibold text-zinc-900 dark:text-zinc-50">
+                            {category.name}
+                          </td>
+                          <td className="px-6 py-4 text-zinc-500 dark:text-zinc-400">
+                            {products.filter(p => p.categoryId === category.id).length} itens
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                            <div className="flex justify-end gap-2">
+                              <button 
+                                onClick={() => {
+                                  setCurrentCategory(category);
+                                  setIsEditingCategory(true);
+                                }}
+                                className="p-2 text-zinc-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors dark:hover:bg-blue-900/20"
+                              >
+                                <Edit2 className="h-4 w-4" />
+                              </button>
+                              <button 
+                                onClick={() => handleDeleteCategory(category.id)}
+                                className="p-2 text-zinc-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors dark:hover:bg-red-900/20"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                      {categories.length === 0 && (
+                        <tr>
+                          <td colSpan={3} className="px-6 py-12 text-center text-zinc-500">
+                            Nenhuma categoria cadastrada ainda.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             ) : activeTab === "store" ? (
               <div className="space-y-8">
                 <header>
@@ -350,7 +488,24 @@ export default function VendorDashboard() {
                 </header>
 
                 <form onSubmit={handleSaveStore} className="bg-white rounded-xl border border-zinc-200 dark:bg-zinc-900 dark:border-zinc-800 shadow-sm overflow-hidden">
-                  <div className="p-6 space-y-6">
+                  <div className="p-6 space-y-8">
+                    <div className="flex items-center gap-4 p-4 rounded-xl border border-red-100 bg-red-50/50 dark:border-red-900/20 dark:bg-red-900/10">
+                      <div className="flex-1">
+                        <h4 className="font-semibold text-red-900 dark:text-red-400">Status da Loja</h4>
+                        <p className="text-sm text-red-700 dark:text-red-500">Se marcado como fechado, os usuários não poderão fazer pedidos, independentemente do horário.</p>
+                      </div>
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input 
+                          type="checkbox" 
+                          name="isManualClosed"
+                          value="true"
+                          defaultChecked={storeData.isManualClosed}
+                          className="sr-only peer"
+                        />
+                        <div className="w-11 h-6 bg-zinc-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-red-300 dark:peer-focus:ring-red-800 rounded-full peer dark:bg-zinc-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-zinc-600 peer-checked:bg-red-600"></div>
+                      </label>
+                    </div>
+
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <div>
                         <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Nome da Loja</label>
@@ -382,6 +537,10 @@ export default function VendorDashboard() {
                         disabled={isSaving}
                         className="w-full px-4 py-2 rounded-lg border border-zinc-300 focus:ring-2 focus:ring-red-500 focus:outline-none dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-50"
                       />
+                    </div>
+
+                    <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800">
+                      <OpeningHoursEditor value={hours} onChange={setHours} />
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -512,26 +671,61 @@ export default function VendorDashboard() {
               </button>
             </div>
             
-            <form onSubmit={handleSaveProduct} className="p-6 space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Nome do Produto</label>
-                <input 
-                  name="name"
-                  defaultValue={currentProduct?.name}
-                  required
-                  disabled={isSaving}
-                  className="w-full px-4 py-2 rounded-lg border border-zinc-300 focus:ring-2 focus:ring-red-500 focus:outline-none dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-50"
-                />
+            <form onSubmit={handleSaveProduct} className="p-4 space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="md:col-span-2">
+                  <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-0.5">Nome do Produto</label>
+                  <input 
+                    name="name"
+                    defaultValue={currentProduct?.name}
+                    required
+                    disabled={isSaving}
+                    placeholder="Ex: Burger Clássico"
+                    className="w-full px-3 py-1.5 rounded-lg border border-zinc-300 focus:ring-2 focus:ring-red-500 focus:outline-none dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-50 text-sm"
+                  />
+                </div>
+                
+                <div>
+                  <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-0.5">Preço (R$)</label>
+                  <input 
+                    name="price"
+                    type="text"
+                    inputMode="decimal"
+                    defaultValue={currentProduct?.price?.toString().replace(".", ",")}
+                    required
+                    disabled={isSaving}
+                    placeholder="0,00"
+                    className="w-full px-3 py-1.5 rounded-lg border border-zinc-300 focus:ring-2 focus:ring-red-500 focus:outline-none dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-50 text-sm font-medium"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-0.5">Categoria</label>
+                  <select 
+                    name="category"
+                    defaultValue={currentProduct?.categoryId || (categories[0]?.id)}
+                    disabled={isSaving || categories.length === 0}
+                    className="w-full px-3 py-1.5 rounded-lg border border-zinc-300 focus:ring-2 focus:ring-red-500 focus:outline-none dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-50 text-sm"
+                  >
+                    {categories.length === 0 && (
+                      <option value="">Crie uma categoria primeiro</option>
+                    )}
+                    {categories.map(cat => (
+                      <option key={cat.id} value={cat.id}>{cat.name}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Descrição</label>
+                <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-0.5">Descrição</label>
                 <textarea 
                   name="description"
                   defaultValue={currentProduct?.description}
                   rows={2}
                   disabled={isSaving}
-                  className="w-full px-4 py-2 rounded-lg border border-zinc-300 focus:ring-2 focus:ring-red-500 focus:outline-none dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-50"
+                  placeholder="Descreva os ingredientes..."
+                  className="w-full px-3 py-1.5 rounded-lg border border-zinc-300 focus:ring-2 focus:ring-red-500 focus:outline-none dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-50 text-sm"
                 />
               </div>
 
@@ -543,49 +737,70 @@ export default function VendorDashboard() {
                 label="Imagem do produto"
               />
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Preço (R$)</label>
-                  <input 
-                    name="price"
-                    type="number"
-                    step="0.01"
-                    defaultValue={currentProduct?.price}
-                    required
-                    disabled={isSaving}
-                    className="w-full px-4 py-2 rounded-lg border border-zinc-300 focus:ring-2 focus:ring-red-500 focus:outline-none dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-50"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Categoria</label>
-                  <select 
-                    name="category"
-                    defaultValue={currentProduct?.category || CATEGORIES[0]}
-                    disabled={isSaving}
-                    className="w-full px-4 py-2 rounded-lg border border-zinc-300 focus:ring-2 focus:ring-red-500 focus:outline-none dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-50"
-                  >
-                    {CATEGORIES.map(cat => (
-                      <option key={cat} value={cat}>{cat}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex gap-3 pt-4">
+              <div className="flex gap-3 pt-1">
                 <button 
                   type="button"
                   onClick={closeProductForm}
                   disabled={isSaving}
-                  className="flex-1 px-4 py-2.5 rounded-lg border border-zinc-300 text-zinc-700 font-semibold hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                  className="flex-1 px-4 py-2 rounded-lg border border-zinc-300 text-zinc-700 font-bold text-xs hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                 >
                   Cancelar
                 </button>
                 <button 
                   type="submit"
                   disabled={isSaving}
-                  className="flex-1 px-4 py-2.5 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700 shadow-sm disabled:opacity-50"
+                  className="flex-1 px-4 py-2 rounded-lg bg-red-600 text-white font-bold text-xs hover:bg-red-700 shadow-sm disabled:opacity-50"
                 >
-                  {isSaving ? "Salvando..." : "Salvar"}
+                  {isSaving ? "Salvando..." : "Salvar Produto"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Category Modal */}
+      {isEditingCategory && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md bg-white rounded-2xl shadow-xl dark:bg-zinc-900 overflow-hidden">
+            <div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex justify-between items-center">
+              <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
+                {currentCategory ? "Editar Categoria" : "Nova Categoria"}
+              </h3>
+              <button onClick={() => setIsEditingCategory(false)} className="text-zinc-400 hover:text-zinc-600">
+                <Plus className="h-6 w-6 rotate-45" />
+              </button>
+            </div>
+            
+            <form onSubmit={handleSaveCategory} className="p-5 space-y-4">
+              <div>
+                <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1">Nome da Categoria</label>
+                <input 
+                  name="categoryName"
+                  defaultValue={currentCategory?.name}
+                  required
+                  autoFocus
+                  disabled={isSaving}
+                  placeholder="Ex: Bebidas, Carnes, Molhos..."
+                  className="w-full px-4 py-2 rounded-lg border border-zinc-300 focus:ring-2 focus:ring-red-500 focus:outline-none dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-50 text-sm"
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button 
+                  type="button"
+                  onClick={() => setIsEditingCategory(false)}
+                  disabled={isSaving}
+                  className="flex-1 px-4 py-2 rounded-lg border border-zinc-300 text-zinc-700 font-bold text-xs hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                >
+                  Cancelar
+                </button>
+                <button 
+                  type="submit"
+                  disabled={isSaving}
+                  className="flex-1 px-4 py-2 rounded-lg bg-red-600 text-white font-bold text-xs hover:bg-red-700 shadow-sm disabled:opacity-50"
+                >
+                  {isSaving ? "Salvando..." : "Salvar Categoria"}
                 </button>
               </div>
             </form>

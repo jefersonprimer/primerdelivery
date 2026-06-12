@@ -2,6 +2,7 @@ import { RemoteImage } from "@/components/RemoteImage";
 import Link from "next/link";
 import { Star, Clock, ChevronRight } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { isRestaurantOpen } from "@/lib/utils";
 
 async function getHomeData() {
   try {
@@ -9,6 +10,11 @@ async function getHomeData() {
       take: 10,
       orderBy: { createdAt: "desc" },
     });
+
+    const storesWithStatus = stores.map(store => ({
+      ...store,
+      isOpen: isRestaurantOpen(store.openingHours, store.isManualClosed)
+    }));
 
     const products = await prisma.product.findMany({
       take: 8,
@@ -55,7 +61,7 @@ async function getHomeData() {
       };
     });
 
-    return { stores, products: productsWithDiscounts };
+    return { stores: storesWithStatus, products: productsWithDiscounts };
   } catch (error) {
     console.error("Error fetching home data:", error);
     return { stores: [], products: [] };
@@ -67,6 +73,43 @@ export default async function Home() {
 
   return (
     <div className="min-h-screen bg-white dark:bg-zinc-950">
+      {/* Hero Section */}
+      <section className="relative h-[400px] md:h-[500px] w-full flex items-center justify-center overflow-hidden bg-zinc-900">
+        <div className="absolute inset-0 opacity-40">
+           <img 
+            src="https://images.unsplash.com/photo-1504674900247-0877df9cc836?q=80&w=2070&auto=format&fit=crop" 
+            alt="Hero background" 
+            className="w-full h-full object-cover"
+           />
+        </div>
+        <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-transparent to-transparent" />
+        
+        <div className="relative z-10 max-w-4xl mx-auto text-center px-6">
+          <h1 className="text-4xl md:text-6xl font-black text-white mb-6 tracking-tight">
+            Tudo o que você precisa, <br />
+            <span className="text-red-600">em um só lugar.</span>
+          </h1>
+          <p className="text-lg md:text-xl text-zinc-200 mb-10 max-w-2xl mx-auto">
+            Os melhores restaurantes, mercados e farmácias da sua região com entrega rápida e segura.
+          </p>
+          
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+             <Link 
+              href="/restaurantes"
+              className="w-full sm:w-auto bg-red-600 text-white px-8 py-4 rounded-2xl font-bold text-lg hover:bg-red-700 transition-all hover:scale-105 shadow-xl shadow-red-900/20"
+             >
+               Pedir agora
+             </Link>
+             <Link 
+              href="/register-restaurant"
+              className="w-full sm:w-auto bg-white/10 backdrop-blur-md text-white border border-white/20 px-8 py-4 rounded-2xl font-bold text-lg hover:bg-white/20 transition-all"
+             >
+               Cadastrar minha loja
+             </Link>
+          </div>
+        </div>
+      </section>
+
       <main className="mx-auto max-w-7xl px-6 py-12 space-y-16">
         {/* Stores Section */}
         <section>
@@ -98,17 +141,22 @@ export default async function Home() {
                       }
                       alt={store.name}
                       fill
-                      className="object-cover group-hover:scale-110 transition-transform duration-300"
+                      className={`object-cover group-hover:scale-110 transition-transform duration-300 ${!store.isOpen ? "grayscale opacity-80" : ""}`}
                     />
+                    {!store.isOpen && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+                         <span className="text-[10px] font-bold text-white uppercase tracking-tighter bg-red-600 px-1.5 py-0.5 rounded shadow-lg">Fechado</span>
+                      </div>
+                    )}
                   </div>
                   <div>
                     <h3 className="font-bold text-zinc-900 dark:text-zinc-50 group-hover:text-red-600 transition-colors">
                       {store.name}
                     </h3>
                     <div className="flex items-center justify-center gap-1 text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                      <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                      <span className="font-semibold text-zinc-900 dark:text-zinc-50">
-                        4.5
+                      <div className={`h-1.5 w-1.5 rounded-full ${(store as any).isOpen ? "bg-green-500" : "bg-red-500"}`} />
+                      <span className={(store as any).isOpen ? "text-green-600 dark:text-green-500" : "text-red-600 dark:text-red-500"}>
+                        {(store as any).isOpen ? "Aberto" : "Fechado"}
                       </span>
                       <span>•</span>
                       <span>Restaurante</span>

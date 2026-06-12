@@ -17,15 +17,25 @@ interface Product {
 interface ProductItemProps {
   product: Product;
   restaurantId: string;
+  disabled?: boolean;
 }
 
-export function ProductItem({ product, restaurantId }: ProductItemProps) {
+export function ProductItem({ product, restaurantId, disabled }: ProductItemProps) {
   const { addItem } = useCart();
+
+  const handleAdd = () => {
+    if (disabled) return;
+    addItem(product, restaurantId);
+  };
 
   return (
     <div 
-      onClick={() => addItem(product, restaurantId)}
-      className="group flex gap-4 p-4 rounded-xl border border-zinc-200 bg-white hover:border-red-200 hover:shadow-md transition-all dark:border-zinc-800 dark:bg-zinc-900/50 dark:hover:border-red-900/50 cursor-pointer"
+      onClick={handleAdd}
+      className={`group flex gap-4 p-4 rounded-xl border border-zinc-200 bg-white transition-all dark:border-zinc-800 dark:bg-zinc-900/50 ${
+        disabled 
+          ? "opacity-60 grayscale cursor-not-allowed" 
+          : "hover:border-red-200 hover:shadow-md dark:hover:border-red-900/50 cursor-pointer"
+      }`}
     >
       <div className="flex-1 space-y-1">
         <div className="flex items-start justify-between">
@@ -53,7 +63,11 @@ export function ProductItem({ product, restaurantId }: ProductItemProps) {
             )}
           </div>
           <div className="bg-red-50 text-red-600 p-1 rounded-lg group-hover:bg-red-600 group-hover:text-white transition-colors">
-            <Plus className="h-5 w-5" />
+            {disabled ? (
+              <span className="text-[10px] font-bold px-1">INDISPONÍVEL</span>
+            ) : (
+              <Plus className="h-5 w-5" />
+            )}
           </div>
         </div>
       </div>

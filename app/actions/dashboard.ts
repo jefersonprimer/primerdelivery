@@ -38,6 +38,8 @@ export async function getDashboardData(userId: string) {
         phone: restaurant.phone,
         logo: restaurant.logo,
         banner: restaurant.banner,
+        openingHours: restaurant.openingHours,
+        isManualClosed: restaurant.isManualClosed,
       },
       categories: restaurant.categories.map(c => ({ id: c.id, name: c.name })),
       products: restaurant.products.map((p) => ({
@@ -141,6 +143,8 @@ export async function updateStoreAction(formData: FormData, restaurantId: string
   const phone = formData.get("storePhone") as string;
   const logo = formData.get("storeLogo") as string;
   const banner = formData.get("storeBanner") as string;
+  const isManualClosed = formData.get("isManualClosed") === "true";
+  const openingHours = formData.get("openingHours") ? JSON.parse(formData.get("openingHours") as string) : null;
 
   try {
     await prisma.restaurant.update({
@@ -151,9 +155,12 @@ export async function updateStoreAction(formData: FormData, restaurantId: string
         phone,
         logo,
         banner,
+        isManualClosed,
+        openingHours,
       },
     });
     revalidatePath("/dashboard");
+    revalidatePath("/");
     return { success: true };
   } catch (error) {
     console.error("Error updating store:", error);
@@ -203,5 +210,52 @@ export async function deleteCouponAction(couponId: string) {
   } catch (error) {
     console.error("Error deleting coupon:", error);
     return { error: "Erro ao excluir cupom" };
+  }
+}
+
+export async function saveCategoryAction(name: string, restaurantId: string, categoryId?: string) {
+  try {
+    if (categoryId) {
+      await prisma.category.update({
+        where: { id: categoryId },
+        data: { name },
+      });
+    } else {
+      await prisma.category.create({
+        data: {
+          name,
+          restaurantId,
+        },
+      });
+    }
+
+    revalidatePath("/dashboard");
+    return { success: true };
+  } catch (error) {
+    console.error("Error saving category:", error);
+    return { error: "Erro ao salvar categoria" };
+  }
+}
+
+export async function deleteCategoryAction(categoryId: string) {
+  try {
+    // Check if category has products
+    const productsCount = await prisma.product.count({
+      where: { categoryId },
+    });
+
+    if (productsCount > 0) {
+      return { error: "Não é possível excluir uma categoria que possui produtos. Remova ou altere a categoria dos produtos primeiro." };
+    }
+
+    await prisma.category.delete({
+      where: { id: categoryId },
+    });
+
+    revalidatePath("/dashboard");
+    return { success: true };
+  } catch (error) {
+    console.error("Error deleting category:", error);
+    return { error: "Erro ao excluir categoria" };
   }
 }

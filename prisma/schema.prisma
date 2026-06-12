@@ -69,26 +69,28 @@ model Address {
 }
 
 model Restaurant {
-  id          String     @id @default(cuid())
-  name        String
-  slug        String     @unique
-  description String?
-  logo        String?
-  banner      String?
-  phone       String?
-  taxId       String     // CPF or CNPJ
-  ownerName   String     // Full name of the responsible
-  payoutInfo  Json?      // Bank details or PIX key
-  ownerId     String
-  owner       User       @relation(fields: [ownerId], references: [id])
-  addressId   String?    @unique
-  address     Address?   @relation(fields: [addressId], references: [id])
-  createdAt   DateTime   @default(now())
-  categories  Category[]
-  products    Product[]
-  orders      Order[]
-  carts       Cart[]
-  coupons     Coupon[]
+  id              String     @id @default(cuid())
+  name            String
+  slug            String     @unique
+  description     String?
+  logo            String?
+  banner          String?
+  phone           String?
+  taxId           String     // CPF or CNPJ
+  ownerName       String     // Full name of the responsible
+  payoutInfo      Json?      // Bank details or PIX key
+  ownerId         String
+  owner           User       @relation(fields: [ownerId], references: [id])
+  addressId       String?    @unique
+  address         Address?   @relation(fields: [addressId], references: [id])
+  openingHours    Json?      // Opening hours schedule
+  isManualClosed  Boolean    @default(false)
+  createdAt       DateTime   @default(now())
+  categories      Category[]
+  products        Product[]
+  orders          Order[]
+  carts           Cart[]
+  coupons         Coupon[]
 }
 
 model Category {
